@@ -9,60 +9,170 @@ class Biblioteca {
     private $conn;
 
     public function __construct() {
-        // TODO: Inicializar conexión a base de datos
+        // Inicializar conexión a base de datos
+        $this->db = new Database();
+        $this->conn = $this->db->getConnection();
     }
 
-    // Gestión de Libros
     public function agregarLibro(Libro $libro) {
-        // TODO: Insertar libro en base de datos
+        // 1- le decimos donde vamos a guardar los datos
+        $sql = "INSERT INTO libros (titulo, autor, isbn, cantidad)
+                VALUES (:titulo, :autor, :isbn, :cantidad)";
+        // 2- preparar la consulta
+        $stmt = $this->conn->prepare($sql);
+
+        // 3. Conectamos cada marcador con su valor real, usando los GETTERS del objeto Libro
+        return $stmt->execute([
+            ':titulo'   => $libro->getTitulo(),
+            ':autor'    => $libro->getAutor(),
+            ':isbn'     => $libro->getIsbn(),
+            ':cantidad' => $libro->getCantidad()
+        ]);
     }
 
     public function editarLibro($id, $nuevosDatos) {
-        // TODO: Actualizar libro en base de datos
+        $sql = "UPDATE libros
+                SET titulo = :titulo, autor = :autor, isbn = :isbn, cantidad = :cantidad
+                WHERE id = :id";
+        $stmt = $this->conn->prepare($sql);
+        return $stmt->execute([
+            ':id'       => $id,
+            ':titulo'   => $nuevosDatos['titulo'],
+            ':autor'    => $nuevosDatos['autor'],
+            ':isbn'     => $nuevosDatos['isbn'],
+            ':cantidad' => $nuevosDatos['cantidad']
+        ]);
     }
 
     public function eliminarLibro($id) {
-        // TODO: Eliminar libro de base de datos
+        $sql = "DELETE FROM libros WHERE id = :id";
+        $stmt = $this->conn->prepare($sql);
+        return $stmt->execute([':id' => $id]);
     }
 
     public function obtenerLibros() {
-        // TODO: Retornar lista de libros disponibles
-        return [];
+        $sql = "SELECT * FROM libros";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function buscarLibro($id) {
-        // TODO: Retornar un libro específico
+        $sql = "SELECT * FROM libros WHERE id = :id";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute([':id' => $id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    // Gestión de Usuarios
     public function agregarUsuario(Usuario $usuario) {
-        // TODO: Insertar usuario en base de datos
+        $sql = "INSERT INTO usuarios (nombre, email, telefono)
+                VALUES (:nombre, :email, :telefono)";
+        $stmt = $this->conn->prepare($sql);
+        return $stmt->execute([
+            ':nombre'   => $usuario->getNombre(),
+            ':email'    => $usuario->getEmail(),
+            ':telefono' => $usuario->getTelefono()
+        ]);
     }
 
     public function editarUsuario($id, $nuevosDatos) {
-        // TODO: Actualizar usuario en base de datos
+        $sql = "UPDATE usuarios
+                SET nombre = :nombre, email = :email, telefono = :telefono
+                WHERE id = :id";
+        $stmt = $this->conn->prepare($sql);
+        return $stmt->execute([
+            ':id'       => $id,
+            ':nombre'   => $nuevosDatos['nombre'],
+            ':email'    => $nuevosDatos['email'],
+            ':telefono' => $nuevosDatos['telefono']
+        ]);
     }
 
     public function eliminarUsuario($id) {
-        // TODO: Eliminar usuario de base de datos
+        $sql = "DELETE FROM usuarios WHERE id = :id";
+        $stmt = $this->conn->prepare($sql);
+        return $stmt->execute([':id' => $id]);
     }
 
     public function obtenerUsuarios() {
-        // TODO: Retornar lista de usuarios
-        return [];
+        $sql = "SELECT * FROM usuarios";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // Gestión de Préstamos
     public function prestarLibro($libro_id, $usuario_id) {
-        // TODO: Crear registro de préstamo y actualizar stock de libros
+        // Antes de prestar, verificamos que el libro exista y tenga stock disponible
+        $libro = $this->buscarLibro($libro_id);
+        if (!$libro || $libro['cantidad'] <= 0) {
+            return false;
+        }
+
+        try {
+            $this->conn->beginTransaction();
+
+            $sqlPrestamo = "INSERT INTO prestamos (libro_id, usuario_id, fecha_prestamo, estado)
+                            VALUES (:libro_id, :usuario_id, NOW(), 'activo')";
+            $stmtPrestamo = $this->conn->prepare($sqlPrestamo);
+            $stmtPrestamo->execute([
+                ':libro_id'   => $libro_id,
+                ':usuario_id' => $usuario_id
+            ]);
+
+            $sqlStock = "UPDATE libros SET cantidad = cantidad - 1 WHERE id = :id";
+            $stmtStock = $this->conn->prepare($sqlStock);
+            $stmtStock->execute([':id' => $libro_id]);
+
+            // Si ambas operaciones salieron bien, confirmamos los cambios de forma definitiva
+            $this->conn->commit();
+            return true;
+        } catch (Exception $e) {
+            // Si algo falló a medio camino, deshacemos TODO (ninguna de las dos queda aplicada)
+            $this->conn->rollBack();
+            return false;
+        }
     }
 
     public function devolverLibro($prestamo_id) {
-        // TODO: Actualizar fecha de devolución y estado del préstamo, actualizar stock
+        // Buscamos el préstamo activo para saber a qué libro pertenece
+        $sqlBuscar = "SELECT libro_id FROM prestamos WHERE id = :id AND estado = 'activo'";
+        $stmtBuscar = $this->conn->prepare($sqlBuscar);
+        $stmtBuscar->execute([':id' => $prestamo_id]);
+        $prestamo = $stmtBuscar->fetch(PDO::FETCH_ASSOC);
+
+        if (!$prestamo) {
+            return false;
+        }
+
+        try {
+            $this->conn->beginTransaction();
+
+            $sqlDevolucion = "UPDATE prestamos
+                              SET estado = 'devuelto', fecha_devolucion = NOW()
+                              WHERE id = :id";
+            $stmtDevolucion = $this->conn->prepare($sqlDevolucion);
+            $stmtDevolucion->execute([':id' => $prestamo_id]);
+
+            $sqlStock = "UPDATE libros SET cantidad = cantidad + 1 WHERE id = :id";
+            $stmtStock = $this->conn->prepare($sqlStock);
+            $stmtStock->execute([':id' => $prestamo['libro_id']]);
+
+            $this->conn->commit();
+            return true;
+        } catch (Exception $e) {
+            $this->conn->rollBack();
+            return false;
+        }
     }
 
     public function obtenerPrestamosActivos() {
-        // TODO: Retornar lista de préstamos activos
-        return [];
+        $sql = "SELECT p.id, l.titulo AS libro, u.nombre AS usuario, p.fecha_prestamo
+                FROM prestamos p
+                INNER JOIN libros l ON p.libro_id = l.id
+                INNER JOIN usuarios u ON p.usuario_id = u.id
+                WHERE p.estado = 'activo'";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }
