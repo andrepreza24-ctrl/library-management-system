@@ -19,7 +19,7 @@ Mini-aplicación en PHP orientado a objetos (POO) con conexión PDO a MySQL, par
 ### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/TU-USUARIO/library-management-system.git
+git clone https://github.com/andrepreza24-ctrl/library-management-system.git
 cd library-management-system
 ```
 
