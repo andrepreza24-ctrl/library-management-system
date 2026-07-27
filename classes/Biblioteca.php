@@ -88,11 +88,22 @@ class Biblioteca {
         ]);
     }
 
-    public function eliminarUsuario($id) {
-        $sql = "DELETE FROM usuarios WHERE id = :id";
-        $stmt = $this->conn->prepare($sql);
-        return $stmt->execute([':id' => $id]);
+public function eliminarUsuario($id) {
+    // verificamos si el usuario tiene prestamos asociados (activos o históricos)
+    $sqlCheck = "SELECT COUNT(*) as total FROM prestamos WHERE usuario_id = :id";
+    $stmtCheck = $this->conn->prepare($sqlCheck);
+    $stmtCheck->execute([':id' => $id]);
+    $resultado = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+
+    if ($resultado['total'] > 0) {
+        // si tiene prestamos asociados: no lo dejamos eliminar
+        return false;
     }
+
+    $sql = "DELETE FROM usuarios WHERE id = :id";
+    $stmt = $this->conn->prepare($sql);
+    return $stmt->execute([':id' => $id]);
+}
 
     public function obtenerUsuarios() {
         $sql = "SELECT * FROM usuarios";

@@ -1,53 +1,89 @@
-# Tarea: Sistema de Gestión de Biblioteca (Mini-Aplicación OOP)
+# Sistema de Gestión de Biblioteca
 
-## Objetivo
-Completar la implementación de un sistema de gestión de biblioteca utilizando PHP y Programación Orientada a Objetos (OOP). Se te proporciona la estructura base de archivos y clases. Tu misión es rellenar la lógica faltante.
+Mini-aplicación en PHP orientado a objetos (POO) con conexión PDO a MySQL, para gestionar libros, usuarios y préstamos de una biblioteca. Proyecto desarrollado como práctica del curso DPS104, implementando encapsulamiento, CRUD completo y transacciones de base de datos.
 
-## Configuración Inicial
+## Tecnologías utilizadas
 
-1.  **Base de Datos**:
-    *   Abre tu gestor de base de datos (phpMyAdmin, MySQL Workbench, etc.).
-    *   Importa o ejecuta el script SQL contenido en el archivo `biblioteca.sql`.
-    *   Esto creará la base de datos `biblioteca` y las tablas necesarias (`libros`, `usuarios`, `prestamos`).
+- PHP 8.2
+- MySQL 8.0
+- PDO (PHP Data Objects) para la conexión a base de datos
+- Docker y Docker Compose (entorno de ejecución, en lugar de XAMPP/WAMP)
+- phpMyAdmin (administración visual de la base de datos)
 
-2.  **Servidor Local**:
-    *   Asegúrate de ejecutar este proyecto dentro de un servidor local (como XAMPP, Laragon, o el servidor integrado de PHP).
+## Requisitos previos
 
-## Instrucciones de Implementación
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado y corriendo
 
-Busca los comentarios `// TODO` en los archivos para saber exactamente qué implementar. Se recomienda seguir este orden:
+## Instrucciones de instalación y configuración
 
-### Paso 1: Conexión a Base de Datos
-**Archivo:** `classes/Database.php`
-*   Implementa el método `getConnection()` para retornar una conexión PDO válida a la base de datos `biblioteca`.
-*   Asegúrate de que las credenciales (usuario/password) coincidan con tu configuración local.
+### 1. Clonar el repositorio
 
-### Paso 2: Clases de Modelo
-**Archivos:** `classes/Libro.php`, `classes/Usuario.php`, `classes/Prestamo.php`
-*   Completa los **constructores** para inicializar los atributos de la clase.
-*   Implementa todos los métodos **Getters** y **Setters** para cada propiedad privada.
+```bash
+git clone https://github.com/TU-USUARIO/library-management-system.git
+cd library-management-system
+```
 
-### Paso 3: Lógica de Negocio (Gestor)
-**Archivo:** `classes/Biblioteca.php`
-Esta clase centraliza la funcionalidad. Debes implementar:
-*   **Constructor**: Inicializar la conexión a la base de datos usando la clase `Database`.
-*   **CRUD de Libros**: Métodos `agregarLibro`, `editarLibro`, `eliminarLibro`, `obtenerLibros`.
-*   **CRUD de Usuarios**: Métodos `agregarUsuario`, `editarUsuario`, `eliminarUsuario`, `obtenerUsuarios`.
-*   **Gestión de Préstamos**:
-    *   `prestarLibro($libro_id, $usuario_id)`: Debe crear el registro en la tabla `prestamos` Y disminuir el campo `cantidad` en la tabla `libros`.
-    *   `devolverLibro($prestamo_id)`: Debe actualizar la `fecha_devolucion` y `estado` en `prestamos`, Y aumentar el campo `cantidad` en la tabla `libros`.
+### 2. Levantar los contenedores
 
-### Paso 4: Interfaz de Usuario
-**Archivo:** `index.php`
-*   Implementa la lógica para recibir parámetros (por ejemplo `?action=crear_libro`) y llamar a los métodos correspondientes de la clase `Biblioteca`.
-*   Diseña la interfaz HTML para:
-    *   Listar libros, usuarios y préstamos activos.
-    *   Formularios para agregar nuevos libros y usuarios.
-    *   Botones/Enlaces para "Prestar", "Devolver", "Editar" y "Eliminar".
+Este proyecto incluye un `docker-compose.yml` que crea 3 servicios: el servidor PHP/Apache, la base de datos MySQL, y phpMyAdmin.
 
-## Requisitos
-*   El código debe ser limpio y ordenado.
-*   La lógica de negocio debe estar encapsulada en las clases, no en la vista (`index.php` debe usarse principalmente para mostrar datos y capturar input).
-*   No es necesario un sistema de login/autenticación.
+```bash
+docker compose up -d --build
+```
 
-¡Mucho éxito con tu implementación!
+La primera vez puede tardar unos minutos mientras descarga las imágenes y construye el contenedor de PHP con la extensión `pdo_mysql`.
+
+### 3. Importar la base de datos
+
+1. Abre `http://localhost:8081` en tu navegador (phpMyAdmin)
+2. Inicia sesión con usuario `root` y contraseña `root`
+3. Selecciona la base de datos `biblioteca` (ya se crea automáticamente)
+4. Ve a la pestaña **Importar**
+5. Selecciona el archivo `biblioteca.sql` de este repositorio
+6. Haz clic en **Continuar / Go**
+
+### 4. Acceder a la aplicación
+
+Abre `http://localhost:8080` en tu navegador. Ya deberías ver la interfaz funcionando.
+
+## Estructura del proyecto
+
+```
+library-management-system/
+├── classes/
+│   ├── Database.php    # Conexión PDO a MySQL
+│   ├── Libro.php        # Modelo: representa un libro
+│   ├── Usuario.php      # Modelo: representa un usuario
+│   ├── Prestamo.php     # Modelo: representa un préstamo
+│   └── Biblioteca.php   # Lógica de negocio y operaciones CRUD
+├── index.php             # Interfaz web (formularios y listados)
+├── biblioteca.sql        # Script de creación de la base de datos
+├── docker-compose.yml    # Definición de los servicios (web, db, phpmyadmin)
+├── Dockerfile             # Imagen personalizada de PHP con soporte pdo_mysql
+└── README.md
+```
+
+## Funcionalidades implementadas
+
+### Gestión de Libros
+- Agregar nuevo libro (título, autor, ISBN, cantidad disponible)
+- Editar información de un libro existente
+- Eliminar un libro
+- Listar todos los libros registrados
+
+### Gestión de Usuarios
+- Registrar nuevo usuario (nombre, email, teléfono)
+- Editar información de un usuario
+- Eliminar un usuario
+- Listar todos los usuarios registrados
+
+### Gestión de Préstamos
+- Registrar un préstamo: selecciona un libro disponible y un usuario; se crea el registro en `prestamos` y se disminuye automáticamente la `cantidad` disponible del libro (operación realizada dentro de una **transacción**, para asegurar que ambos cambios ocurran juntos o ninguno)
+- Registrar una devolución: actualiza el `estado` y la `fecha_devolucion` del préstamo, y aumenta nuevamente la `cantidad` disponible del libro (también dentro de una transacción)
+- Listar préstamos activos (con `INNER JOIN` a las tablas `libros` y `usuarios` para mostrar el título del libro y el nombre del usuario en vez de solo sus IDs)
+
+## Notas técnicas
+
+- Todas las consultas SQL usan **sentencias preparadas** (`prepare` + parámetros con marcadores `:nombre`) para prevenir inyección SQL.
+- Todos los datos mostrados en pantalla pasan por `htmlspecialchars()` para prevenir ataques XSS.
+- Las operaciones de préstamo/devolución usan `beginTransaction()`, `commit()` y `rollBack()` para garantizar la consistencia de los datos entre las tablas `prestamos` y `libros`.

@@ -57,9 +57,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if ($action === 'eliminar_libro' && isset($_GET['id'])) {
-    $biblioteca->eliminarLibro($_GET['id']);
-    header('Location: index.php?action=libros');
+if ($action === 'eliminar_usuario' && isset($_GET['id'])) {
+    $exito = $biblioteca->eliminarUsuario($_GET['id']);
+    if (!$exito) {
+        header('Location: index.php?action=usuarios&error=tiene_prestamos');
+        exit;
+    }
+    header('Location: index.php?action=usuarios');
     exit;
 }
 
@@ -181,6 +185,8 @@ if ($action === 'editar_libro' && isset($_GET['id'])) {
         </div>
 
         <h2>Listado de Usuarios</h2>
+        <?php if (isset($_GET['error']) && $_GET['error'] === 'tiene_prestamos'): ?>
+        <p style="color: red;">No se puede eliminar: este usuario tiene historial de préstamos registrado.</p>        <?php endif; ?>
         <table>
             <thead>
                 <tr><th>ID</th><th>Nombre</th><th>Email</th><th>Teléfono</th><th>Acciones</th></tr>
